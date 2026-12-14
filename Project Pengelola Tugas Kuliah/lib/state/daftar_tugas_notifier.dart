@@ -43,10 +43,36 @@ class DaftarTugasNotifier extends ChangeNotifier {
     };
   }).toList();
 
-  int get total => _semua.length;
-  int get jumlahSelesai => _semua.where((t) => t.selesai).length;
-  int get jumlahTerlambat => _semua.where((t) => t.terlambat).length;
+// Ringkasan seluruh tugas, tidak terpengaruh filter.
+int get total => _semua.length;
 
+int get jumlahSelesai =>
+    _semua.where((t) => t.selesai).length;
+
+int get jumlahTerlambat =>
+    _semua.where((t) => t.terlambat).length;
+
+// Menghitung tugas berdasarkan mata kuliah.
+int jumlahTugasMataKuliah(int mataKuliahId) {
+  return _semua
+      .where((t) => t.mataKuliahId == mataKuliahId)
+      .length;
+}
+
+// Mengambil tugas berdasarkan mata kuliah dan filter aktif.
+List<Tugas> tugasMataKuliah(int mataKuliahId) {
+  return daftar
+      .where((t) => t.mataKuliahId == mataKuliahId)
+      .toList();
+}
+
+// Menghitung tugas yang sudah selesai pada mata kuliah tertentu.
+int jumlahSelesaiMataKuliah(int mataKuliahId) {
+  return _semua
+      .where((t) =>
+          t.mataKuliahId == mataKuliahId && t.selesai)
+      .length;
+}
   void aturFilterMataKuliah(int? id) {
     _filterMataKuliahId = id;
     _beriTahu();
