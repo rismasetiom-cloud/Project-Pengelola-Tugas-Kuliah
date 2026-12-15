@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,16 +6,10 @@ import '../model/mata_kuliah.dart';
 import '../state/daftar_tugas_notifier.dart';
 import '../state/mata_kuliah_notifier.dart';
 import 'halaman_mata_kuliah.dart';
+import 'form_tugas.dart';
 
 class HalamanDaftarTugas extends StatefulWidget {
-  const HalamanDaftarTugas({
-    super.key,
-    this.onTambah,
-    this.onUbah,
-  });
-
-  final VoidCallback? onTambah;
-  final ValueChanged<Tugas>? onUbah;
+  const HalamanDaftarTugas({super.key});
 
   @override
   State<HalamanDaftarTugas> createState() => _HalamanDaftarTugasState();
@@ -34,6 +27,84 @@ class _HalamanDaftarTugasState extends State<HalamanDaftarTugas> {
   void dispose() {
     _pencarian.dispose();
     super.dispose();
+  }
+
+  // Fungsi untuk menambahkan tugas baru.
+  Future<void> _tambahTugas() async {
+    final mataKuliah = context.read<MataKuliahNotifier>();
+
+    if (mataKuliah.daftar.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan mata kuliah terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    final hasil = await Navigator.push<Tugas>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FormTugas(
+          daftarMataKuliah: mataKuliah.daftar,
+        ),
+      ),
+    );
+
+    if (!mounted || hasil == null) return;
+
+    final notifier = context.read<DaftarTugasNotifier>();
+
+    await notifier.tambah(hasil);
+
+    if (!mounted) return;
+
+    if (notifier.galat != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(notifier.galat!)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tugas berhasil ditambahkan.'),
+        ),
+      );
+    }
+  }
+
+  // Fungsi untuk mengubah tugas yang sudah ada.
+  Future<void> _ubahTugas(Tugas tugas) async {
+    final mataKuliah = context.read<MataKuliahNotifier>();
+
+    final hasil = await Navigator.push<Tugas>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FormTugas(
+          daftarMataKuliah: mataKuliah.daftar,
+          tugas: tugas,
+        ),
+      ),
+    );
+
+    if (!mounted || hasil == null) return;
+
+    final notifier = context.read<DaftarTugasNotifier>();
+
+    await notifier.ubah(hasil);
+
+    if (!mounted) return;
+
+    if (notifier.galat != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(notifier.galat!)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tugas berhasil diperbarui.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -100,7 +171,7 @@ class _HalamanDaftarTugasState extends State<HalamanDaftarTugas> {
         backgroundColor: teks,
         foregroundColor: Colors.white,
         elevation: 4,
-        onPressed: widget.onTambah,
+        onPressed: _tambahTugas,
         child: const Icon(Icons.add, size: 30),
       ),
       body: Column(
@@ -140,130 +211,183 @@ class _HalamanDaftarTugasState extends State<HalamanDaftarTugas> {
               ),
             ),
           ),
-
           _filterStatus(tugas),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
             child: _filterMataKuliah(mataKuliah.daftar, tugas),
           ),
-
           _ringkasan(tugas),
-
           Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Daftar Tugas',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: teks,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Daftar Tugas',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: teks,
+                  ),
                 ),
-              ),
-              Text(
-                '${tugas.daftar.length} tugas',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.blueGrey,
+                Text(
+                  '${tugas.daftar.length} tugas',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.blueGrey,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-
-        Expanded(
-          child: _isiDaftar(tugas, mataKuliah.daftar),
-        ),
+          Expanded(
+            child: _isiDaftar(tugas, mataKuliah.daftar),
+          ),
         ],
       ),
     );
   }
 
-  Widget _ringkasan(DaftarTugasNotifier state) {
-    final total = state.total;
-    final selesai = state.jumlahSelesai;
-    final progres = total == 0 ? 0.0 : selesai / total;
+  
+Widget _ringkasan(DaftarTugasNotifier state) {
+  final total = state.total;
+  final selesai = state.jumlahSelesai;
+  final terlambat = state.jumlahTerlambat;
+  final progres = total == 0 ? 0.0 : selesai / total;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFEAF0FF),
-            Color(0xFFF2F0FF),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFDDE4FF)),
+  return Container(
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [
+          Color(0xFFEAF0FF),
+          Color(0xFFF2F0FF),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Ringkasan tugas',
-                  style: TextStyle(
-                    color: teks,
-                    fontSize: 14,
-                  ),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFDDE4FF)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Ringkasan tugas',
+                style: TextStyle(
+                  color: teks,
+                  fontSize: 14,
                 ),
               ),
-              Icon(
-                Icons.auto_graph_rounded,
-                color: biru,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '$selesai / $total tugas selesai',
-            style: const TextStyle(
-              color: teks,
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
             ),
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: progres,
-              minHeight: 9,
-              backgroundColor: Colors.white,
+            Icon(
+              Icons.auto_graph_rounded,
               color: biru,
             ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        Row(
+          children: [
+            Expanded(
+              child: _itemRingkasan(
+                'Total tugas',
+                total.toString(),
+                Icons.assignment_rounded,
+                biru,
+              ),
+            ),
+            Expanded(
+              child: _itemRingkasan(
+                'Selesai',
+                selesai.toString(),
+                Icons.check_circle_rounded,
+                Colors.green,
+              ),
+            ),
+            Expanded(
+              child: _itemRingkasan(
+                'Terlambat',
+                terlambat.toString(),
+                Icons.warning_rounded,
+                Colors.red,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 16),
+
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: progres,
+            minHeight: 9,
+            backgroundColor: Colors.white,
+            color: biru,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Tetap semangat! 🚀',
-                  style: TextStyle(
-                    color: Colors.blueGrey,
-                    fontSize: 12,
-                  ),
+        ),
+
+        const SizedBox(height: 10),
+
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Tetap semangat! 🚀',
+                style: TextStyle(
+                  color: Colors.blueGrey,
+                  fontSize: 12,
                 ),
               ),
-              Text(
-                '${(progres * 100).round()}%',
-                style: const TextStyle(
-                  color: biru,
-                  fontWeight: FontWeight.bold,
-                ),
+            ),
+            Text(
+              '${(progres * 100).round()}%',
+              style: const TextStyle(
+                color: biru,
+                fontWeight: FontWeight.bold,
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _itemRingkasan(
+  String judul,
+  String jumlah,
+  IconData ikon,
+  Color warna,
+) {
+  return Column(
+    children: [
+      Icon(ikon, color: warna, size: 22),
+      const SizedBox(height: 5),
+      Text(
+        jumlah,
+        style: TextStyle(
+          color: warna,
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+        ),
       ),
-    );
-  }
+      Text(
+        judul,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: teks,
+          fontSize: 11,
+        ),
+      ),
+    ],
+  );
+}
+
 
   Widget _filterMataKuliah(
     List<MataKuliah> daftar,
@@ -499,7 +623,7 @@ class _HalamanDaftarTugasState extends State<HalamanDaftarTugas> {
               icon: const Icon(Icons.more_vert, color: Colors.blueGrey),
               onSelected: (aksi) async {
                 if (aksi == 'ubah') {
-                  widget.onUbah?.call(item);
+                  await _ubahTugas(item);
                 } else if (aksi == 'hapus') {
                   final setuju = await showDialog<bool>(
                     context: context,
